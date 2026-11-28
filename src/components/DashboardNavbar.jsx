@@ -10,9 +10,11 @@ const links = [
     { href: "/card", label: "Card" },
     { href: "/payments", label: "Payments" },
     { href: "/developers", label: "Developers" },
+    { href: "/support", label: "Support" },
     { href: "/docs", label: "Docs" },
-    { href: "/explorer", label: "Explorer" }, // ✅ Fixed — was /explore
+    { href: "/explorer", label: "Explorer" },
 ];
+
 
 export default function DashboardNavbar({ email, isAdmin = false }) {
     const items = isAdmin ? [...links, { href: "/admin", label: "Admin" }] : links;
@@ -63,7 +65,7 @@ export default function DashboardNavbar({ email, isAdmin = false }) {
 
                     <div className="flex flex-wrap items-center gap-5">
                         {items.map((link) => {
-                            const isActive = pathname === link.href;
+                            const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
                             return (
                                 <Link
                                     key={link.href}

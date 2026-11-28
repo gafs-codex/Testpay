@@ -7,7 +7,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import ErrorState from "@/components/ErrorState";
 import Spinner, { PageLoader } from "@/components/Spinner";
 import { createClient } from "@/lib/supabase/client";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError } from "@/lib/error";
 import { statusClass } from "@/lib/format";
 
 const MAX_AMOUNT = 1000000;

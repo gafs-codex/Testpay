@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fetchTransaction, saveReceipt } from "@/lib/receipt";
 import { friendlyError } from "@/lib/error";
 import { statusClass } from "@/lib/format";
+import ReportDialog from "@/components/ReportDialog";
 
 function Row({ label, value, mono = true }) {
     return (
@@ -26,6 +27,7 @@ export default function TransactionDialog({ id, note, onClose }) {
     const ref = useRef(null);
     const [state, setState] = useState({ view: "loading" }); // loading | ready | error
     const [saving, setSaving] = useState(false);
+    const [reporting, setReporting] = useState(false);
 
     useEffect(() => {
         const dialog = ref.current;
@@ -67,6 +69,7 @@ export default function TransactionDialog({ id, note, onClose }) {
     }
 
     const row = state.row;
+    const canReport = row && row.type !== "faucet" && ["success", "paid"].includes(row.status);
 
     return (
         <dialog
@@ -137,8 +140,20 @@ export default function TransactionDialog({ id, note, onClose }) {
                                 Copy verify link
                             </button>
                         </div>
+
+                        {canReport && (
+                            <button
+                                type="button"
+                                onClick={() => setReporting(true)}
+                                className="mt-3 w-full cursor-pointer text-center text-xs text-muted-foreground transition-colors hover:text-destructive"
+                            >
+                                Something wrong? Report a problem
+                            </button>
+                        )}
                     </>
                 )}
+
+                {reporting && <ReportDialog kind={row.kind} id={row.id} onClose={() => setReporting(false)} />}
             </div>
         </dialog>
     );

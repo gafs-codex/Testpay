@@ -11,7 +11,8 @@ export function amountColor(amount) {
 export const shortId = (id) => id.slice(0, 8);
 
 export function statusClass(status) {
-    if (["paid", "success", "approved"].includes(status)) return "bg-primary/10 text-primary";
+    if (["paid", "success", "approved", "resolved"].includes(status)) return "bg-primary/10 text-primary";
     if (["canceled", "failed", "rejected"].includes(status)) return "bg-destructive/10 text-destructive";
-    return "bg-secondary text-muted-foreground"; // pending
+    if (status === "investigating") return "bg-amber-500/10 text-amber-500";
+    return "bg-secondary text-muted-foreground"; // pending, open
 }

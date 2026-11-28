@@ -9,6 +9,7 @@ import ReceiptButton from "@/components/ReceiptButton";
 import ErrorState from "@/components/ErrorState";
 import { PageLoader } from "@/components/Spinner";
 import { friendlyError } from "@/lib/error";
+import ReportButton from "@/components/ReportButton";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -221,6 +222,11 @@ export default function PayPage() {
                             <ReceiptButton id={payment.id} label="Download receipt" className={blockButton} />
                         )}
 
+                        {payment.status === "paid" && (
+                            <div className="text-center">
+                                <ReportButton kind="payment" id={payment.id} />
+                            </div>
+                        )}
                         <Link
                             href={payment.is_owner ? "/payments" : "/wallet"}
                             className={blockButton}
