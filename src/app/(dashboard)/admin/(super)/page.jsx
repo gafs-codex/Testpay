@@ -92,6 +92,7 @@ export default function AdminPage() {
                     : "Request rejected."
             );
             await load();
+            window.dispatchEvent(new Event("admin-counts-refresh"));
         } catch (error) {
             toast.error(friendlyError(error));
         } finally {

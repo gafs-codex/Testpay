@@ -3,23 +3,30 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import Field from "@/components/Field";
-import { createClient } from "@/lib/supabase/client";
-import { shortId, statusClass } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import ReceiptButton from "@/components/ReceiptButton";
 import ErrorState from "@/components/ErrorState";
+import Field from "@/components/Field";
 import Spinner from "@/components/Spinner";
-import { friendlyError } from "@/lib/error";
 import ViewButton from "@/components/ViewButton";
+import { createClient } from "@/lib/supabase/client";
+import { friendlyError } from "@/lib/error";
+import { effectiveStatus, shortId, statusClass } from "@/lib/format";
+import { triggerWebhooks } from "@/lib/webhooks/trigger";
 
-const FILTERS = ["all", "pending", "paid", "canceled"];
-const initialForm = { amount: "", description: "", success_url: "", cancel_url: "", webhook_url: "" };
+const FILTERS = ["all", "pending", "paid", "expired", "canceled", "refunded"];
+const EXPIRY_OPTIONS = [
+    { value: "1", label: "1 hour" },
+    { value: "24", label: "24 hours" },
+    { value: "168", label: "7 days" },
+    { value: "720", label: "30 days" },
+    { value: "0", label: "Never" },
+];
+const initialForm = { amount: "", description: "", success_url: "", cancel_url: "", webhook_url: "", expires: "24" };
 
-function isValidUrl(value) {
+function isValidUrl(value, httpsOnly = false) {
     try {
         const url = new URL(value);
-        return url.protocol === "http:" || url.protocol === "https:";
+        return httpsOnly ? url.protocol === "https:" : url.protocol === "http:" || url.protocol === "https:";
     } catch {
         return false;
     }
@@ -33,29 +40,19 @@ export default function Payments() {
     const [payments, setPayments] = useState([]);
     const [filter, setFilter] = useState("all");
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState("");
     const [creating, setCreating] = useState(false);
-    const [toCancel, setToCancel] = useState(null); // the payment waiting for confirmation
-    const [canceling, setCanceling] = useState(false);
-    const [loadError, setLoadError] = useState("")
 
-    async function confirmCancel() {
-        setCanceling(true);
-        try {
-            const { error } = await supabase.rpc("cancel_payment", { p_id: toCancel.id });
-            if (error) toast.error(error.message);
-            else toast.success("Payment canceled.");
-            setToCancel(null);
-            await load(); // refresh either way, in case it was paid in the meantime
-        } finally {
-            setCanceling(false);
-        }
-    }
+    const [toCancel, setToCancel] = useState(null);
+    const [canceling, setCanceling] = useState(false);
+    const [toRefund, setToRefund] = useState(null);
+    const [refunding, setRefunding] = useState(false);
 
     const load = useCallback(async () => {
         try {
             const { data, error } = await supabase
                 .from("payments")
-                .select("id, amount, description, status, created_at")
+                .select("id, amount, description, status, expires_at, created_at")
                 .order("created_at", { ascending: false })
                 .limit(50);
             if (error) throw error;
@@ -72,7 +69,7 @@ export default function Payments() {
         load();
     }, [load]);
 
-    const visible = filter === "all" ? payments : payments.filter((p) => p.status === filter);
+    const visible = filter === "all" ? payments : payments.filter((p) => effectiveStatus(p) === filter);
 
     function handleChange(event) {
         const { name, value } = event.target;
@@ -84,10 +81,12 @@ export default function Payments() {
         const next = {};
         const amount = Number(form.amount);
         if (!Number.isInteger(amount) || amount < 1) next.amount = "Enter a whole amount of at least 1.";
-        ["success_url", "cancel_url", "webhook_url"].forEach((field) => {
+        ["success_url", "cancel_url"].forEach((field) => {
             const value = form[field].trim();
             if (value && !isValidUrl(value)) next[field] = "Enter a valid http(s) URL.";
         });
+        const webhook = form.webhook_url.trim();
+        if (webhook && !isValidUrl(webhook, true)) next.webhook_url = "Webhook URLs must start with https://";
         return next;
     }
 
@@ -107,28 +106,50 @@ export default function Payments() {
                 p_success_url: form.success_url.trim() || null,
                 p_cancel_url: form.cancel_url.trim() || null,
                 p_webhook_url: form.webhook_url.trim() || null,
+                p_expires_in_hours: Number(form.expires),
             });
-            if (error) {
-                toast.error(error.message);
-                return;
-            }
+            if (error) throw error;
             toast.success("Payment link created. Open it from Recent payments.");
             setForm(initialForm);
             await load();
+        } catch (error) {
+            toast.error(friendlyError(error));
         } finally {
             setCreating(false);
         }
     }
 
-    // async function handleCancel(id) {
-    //     const { error } = await supabase.rpc("cancel_payment", { p_id: id });
-    //     if (error) {
-    //         toast.error(error.message);
-    //         return;
-    //     }
-    //     toast.success("Payment canceled.");
-    //     await load();
-    // }
+    async function confirmCancel() {
+        setCanceling(true);
+        try {
+            const { error } = await supabase.rpc("cancel_payment", { p_id: toCancel.id });
+            if (error) toast.error(friendlyError(error));
+            else {
+                toast.success("Payment canceled.");
+                triggerWebhooks(toCancel.id);
+            }
+            setToCancel(null);
+            await load();
+        } finally {
+            setCanceling(false);
+        }
+    }
+
+    async function confirmRefund() {
+        setRefunding(true);
+        try {
+            const { error } = await supabase.rpc("refund_payment", { p_id: toRefund.id });
+            if (error) toast.error(friendlyError(error));
+            else {
+                toast.success("Payment refunded.");
+                triggerWebhooks(toRefund.id);
+            }
+            setToRefund(null);
+            await load();
+        } finally {
+            setRefunding(false);
+        }
+    }
 
     const error = (name) =>
         errors[name] && <p role="alert" className="text-xs text-destructive">{errors[name]}</p>;
@@ -143,10 +164,24 @@ export default function Payments() {
                         placeholder="250" value={form.amount} onChange={handleChange} className="font-mono" />
                     {error("amount")}
                 </div>
-                <div>
-                    <Field label="Description" id="description" type="text" maxLength={500}
-                        placeholder="Pro plan — 1 month" value={form.description} onChange={handleChange} />
+                <Field label="Description" id="description" type="text" maxLength={500}
+                    placeholder="Pro plan — 1 month" value={form.description} onChange={handleChange} />
+
+                <div className="space-y-1.5">
+                    <label htmlFor="expires" className="text-sm font-medium">Link expires after</label>
+                    <select
+                        id="expires"
+                        name="expires"
+                        value={form.expires}
+                        onChange={handleChange}
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                        {EXPIRY_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                    </select>
                 </div>
+
                 <div>
                     <Field label="Success URL (optional)" id="success_url" type="url" maxLength={2000}
                         placeholder="https://myapp.dev/thanks" value={form.success_url} onChange={handleChange} />
@@ -166,8 +201,9 @@ export default function Payments() {
                 <button
                     type="submit"
                     disabled={creating}
-                    className="inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
+                    {creating && <Spinner className="size-4 border-primary-foreground/30 border-t-primary-foreground" />}
                     {creating ? "Creating..." : "Create payment link"}
                 </button>
             </form>
@@ -180,10 +216,11 @@ export default function Payments() {
                             key={name}
                             type="button"
                             onClick={() => setFilter(name)}
-                            className={`inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-3 text-xs font-medium transition-colors ${filter === name
-                                ? "bg-secondary text-secondary-foreground"
-                                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                                }`}
+                            className={`inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-3 text-xs font-medium transition-colors ${
+                                filter === name
+                                    ? "bg-secondary text-secondary-foreground"
+                                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                            }`}
                         >
                             {name}
                         </button>
@@ -199,47 +236,66 @@ export default function Payments() {
                                 className="py-10"
                                 title="Couldn't load payments"
                                 message={loadError}
-                                onRetry={() => { setLoading(true); load(); }}
+                                onRetry={() => {
+                                    setLoading(true);
+                                    load();
+                                }}
                             />
                         </li>
                     ) : visible.length === 0 ? (
-                        <li className="p-8 text-center text-sm text-muted-foreground">No payments yet.</li>
+                        <li className="p-8 text-center text-sm text-muted-foreground">No payments here.</li>
                     ) : (
-                        visible.map((p) => (
-                            <li key={p.id} className="flex flex-wrap items-center gap-4 p-4">
-                                <span className={`rounded px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${statusClass(p.status)}`}>
-                                    {p.status}
-                                </span>
+                        visible.map((p) => {
+                            const shown = effectiveStatus(p);
+                            return (
+                                <li key={p.id} className="flex flex-wrap items-center gap-4 p-4">
+                                    <span className={`rounded px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${statusClass(shown)}`}>
+                                        {shown}
+                                    </span>
 
-                                <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-medium">{p.description || "Untitled payment"}</p>
-                                    <p className="font-mono text-xs text-muted-foreground">
-                                        {shortId(p.id)} · {new Date(p.created_at).toLocaleString()}
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-medium">{p.description || "Untitled payment"}</p>
+                                        <p className="font-mono text-xs text-muted-foreground">
+                                            {shortId(p.id)} · {new Date(p.created_at).toLocaleString()}
+                                            {shown === "pending" && p.expires_at
+                                                ? ` · expires ${new Date(p.expires_at).toLocaleString()}`
+                                                : ""}
+                                        </p>
+                                    </div>
+
+                                    <p className="font-mono text-sm font-semibold tabular-nums">
+                                        {p.amount.toLocaleString()} <span className="text-xs text-muted-foreground">TC</span>
                                     </p>
-                                </div>
 
-                                <p className="font-mono text-sm font-semibold tabular-nums">
-                                    {p.amount.toLocaleString()} <span className="text-xs text-muted-foreground">TC</span>
-                                </p>
-
-                                {p.status === "pending" && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setToCancel(p)}
-                                        className="cursor-pointer text-xs text-muted-foreground transition-colors hover:text-destructive"
-                                    >
-                                        Cancel
-                                    </button>
-                                )}
-                                <ViewButton id={p.id} />
-                                <Link href={`/pay/${p.id}`} className="text-xs font-medium text-primary hover:underline">
-                                    Open
-                                </Link>
-                            </li>
-                        ))
+                                    {shown === "pending" && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setToCancel(p)}
+                                            className="cursor-pointer text-xs text-muted-foreground transition-colors hover:text-destructive"
+                                        >
+                                            Cancel
+                                        </button>
+                                    )}
+                                    {(shown === "paid" || shown === "refunded") && <ViewButton id={p.id} />}
+                                    {shown === "paid" && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setToRefund(p)}
+                                            className="cursor-pointer text-xs text-muted-foreground transition-colors hover:text-destructive"
+                                        >
+                                            Refund
+                                        </button>
+                                    )}
+                                    <Link href={`/pay/${p.id}`} className="text-xs font-medium text-primary hover:underline">
+                                        Open
+                                    </Link>
+                                </li>
+                            );
+                        })
                     )}
                 </ul>
             </section>
+
             <ConfirmDialog
                 open={Boolean(toCancel)}
                 title="Cancel this payment?"
@@ -254,6 +310,22 @@ export default function Payments() {
                 loading={canceling}
                 onConfirm={confirmCancel}
                 onCancel={() => setToCancel(null)}
+            />
+
+            <ConfirmDialog
+                open={Boolean(toRefund)}
+                title="Refund this payment?"
+                description={
+                    toRefund
+                        ? `${toRefund.amount.toLocaleString()} TC goes back to the payer and comes out of your balance. Any fee you paid isn't returned. This can't be undone.`
+                        : ""
+                }
+                confirmLabel="Yes, refund payer"
+                cancelLabel="Keep payment"
+                destructive
+                loading={refunding}
+                onConfirm={confirmRefund}
+                onCancel={() => setToRefund(null)}
             />
         </main>
     );

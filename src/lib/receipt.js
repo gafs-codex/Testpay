@@ -14,6 +14,8 @@ const STATUS_COLORS = {
     pending: "#6b7280",
     canceled: "#b91c1c",
     failed: "#b91c1c",
+    refunded: "#0369a1",
+    expired: "#b45309"
 };
 
 // Shorten text with "…" so it never runs past the card

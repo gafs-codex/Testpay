@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useState } from "react";
 import { toast } from "sonner";
+import NotificationBell from "./NotificationBell";
 
 const links = [
     { href: "/wallet", label: "Wallet" },
@@ -83,6 +84,7 @@ export default function DashboardNavbar({ email, isAdmin = false }) {
                     </div>
 
                     <div className="ml-auto flex items-center gap-3">
+                        <NotificationBell />
                         <span className="hidden text-sm text-muted-foreground lg:block">
                             {email}
                         </span>

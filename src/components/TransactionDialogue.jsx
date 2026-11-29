@@ -69,8 +69,7 @@ export default function TransactionDialog({ id, note, onClose }) {
     }
 
     const row = state.row;
-    const canReport = row && row.type !== "faucet" && ["success", "paid"].includes(row.status);
-
+    const canReport = row && !["faucet", "fee", "refund"].includes(row.type) && ["success", "paid"].includes(row.status);
     return (
         <dialog
             ref={ref}

@@ -128,11 +128,10 @@ export default function PaymentActivity() {
             }
 
             setEvents([
-                ...requestsRes.data.map((r) => ({
-                    // A paid request counts on the day it was paid
-                    at: r.status === "paid" ? r.paid_at ?? r.created_at : r.created_at,
-                    status: r.status,
-                })),
+                ...requestsRes.data.map((r) => {
+                    const paid = r.status === "paid" || r.status === "refunded";
+                    return { at: paid ? r.paid_at ?? r.created_at : r.created_at, status: paid ? "paid" : r.status };
+                }),
                 ...madeRes.data.map((t) => ({ at: t.created_at, status: "paid" })),
             ]);
         }

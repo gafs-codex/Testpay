@@ -94,6 +94,12 @@ export default function AdminUsersPage() {
                                         <Link href={`/admin/users/${u.user_id}`} className="font-medium text-primary hover:underline">
                                             {u.display_name || "Unnamed user"}
                                         </Link>
+
+                                        {u.suspended_at && (
+                                            <span className="ml-2 rounded bg-destructive/10 px-2 py-0.5 font-mono text-[10px] uppercase text-destructive">
+                                                suspended
+                                            </span>
+                                        )}
                                         <p className="text-xs text-muted-foreground">{u.email}</p>
                                     </td>
                                     <td className="p-4 font-mono text-xs">{u.address}</td>

@@ -1,6 +1,7 @@
 import DashboardNavbar from "@/components/DashboardNavbar";
 import OfflineBanner from "@/components/OfflineBanner";
-import { getCurrentUser, isAdmin } from "@/lib/auth";
+import SuspendedBanner from "@/components/SuspendedBanner";
+import { getAdminRole, getCurrentUser, getMyStatus } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
 export default async function DashboardLayout({ children }) {
@@ -10,12 +11,13 @@ export default async function DashboardLayout({ children }) {
         redirect("/login");
     }
 
-    const admin = await isAdmin();
+    const [role, status] = await Promise.all([getAdminRole(), getMyStatus()]);
 
     return (
         <>
             <OfflineBanner />
-            <DashboardNavbar email={user.email} isAdmin={admin} />
+            {status.suspended && <SuspendedBanner reason={status.reason} />}
+            <DashboardNavbar email={user.email} isAdmin={role !== null} />
             {children}
         </>
     );

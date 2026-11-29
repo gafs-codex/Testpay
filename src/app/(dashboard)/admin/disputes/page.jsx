@@ -9,6 +9,9 @@ import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/error";
 import { statusClass } from "@/lib/format";
 import { categoryLabel } from "@/lib/disputes";
+import RefundControl from "@/components/RefundControl";
+import { useAdminRole } from "@/components/AdminRoleContext";
+
 
 const FILTERS = [
     { value: "active", label: "Active" },
@@ -24,6 +27,8 @@ export default function AdminDisputesPage() {
     const [state, setState] = useState({ view: "loading" }); // loading | ready | error
     const [responses, setResponses] = useState({});
     const [busyId, setBusyId] = useState(null);
+
+    const role = useAdminRole();
 
     const load = useCallback(async () => {
         try {
@@ -59,6 +64,7 @@ export default function AdminDisputesPage() {
             if (error) throw error;
             toast.success(`Marked as ${nextStatus}.`);
             await load();
+            window.dispatchEvent(new Event("admin-counts-refresh"));
         } catch (error) {
             toast.error(friendlyError(error));
         } finally {
@@ -80,8 +86,8 @@ export default function AdminDisputesPage() {
                             type="button"
                             onClick={() => setFilter(f.value)}
                             className={`h-8 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors ${filter === f.value
-                                    ? "bg-secondary text-secondary-foreground"
-                                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                                ? "bg-secondary text-secondary-foreground"
+                                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                                 }`}
                         >
                             {f.label}
@@ -148,6 +154,17 @@ export default function AdminDisputesPage() {
                                         Transfers are atomic. If the entry above is completed, that wallet was credited. Check it's the
                                         address the recipient expected.
                                     </p>
+                                )}
+
+                                {d.payment_id && (
+                                    <RefundControl
+                                        dispute={d}
+                                        canRefund={role === "super"}
+                                        onDone={async () => {
+                                            await load();
+                                            window.dispatchEvent(new Event("admin-counts-refresh"));
+                                        }}
+                                    />
                                 )}
 
                                 {active ? (

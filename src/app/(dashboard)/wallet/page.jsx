@@ -15,7 +15,7 @@ import ErrorState from "@/components/ErrorState";
 import { PageLoader } from "@/components/Spinner";
 import { friendlyError } from "@/lib/error";
 
-const LEDGER_FILTERS = ["All", "Faucet", "Payment", "Transfer"];
+const LEDGER_FILTERS = ["All", "Faucet", "Payment", "Transfer", "Refund", "Fee"];
 // const COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const ADDRESS_PATTERN = /^tp_[a-f0-9]{20}$/;
 const initialSend = { wallet: "", amount: "", memo: "" };
@@ -33,20 +33,24 @@ export default function WalletPage() {
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("loading"); // loading | ready | error
     const [loadError, setLoadError] = useState("");
+    const [limits, setLimits] = useState(null);
     const loadedOnce = useRef(false);
 
 
     const load = useCallback(async () => {
         try {
-            const [walletRes, txRes] = await Promise.all([
+            const [walletRes, txRes, limitsRes] = await Promise.all([
                 supabase.from("wallets").select("address, balance, last_claim_at").single(),
                 supabase.from("transactions").select("*").order("created_at", { ascending: false }).limit(50),
+                supabase.rpc("get_limits"),
             ]);
             if (walletRes.error) throw walletRes.error;
             if (txRes.error) throw txRes.error;
+            if (limitsRes.error) throw limitsRes.error;
 
             setWallet(walletRes.data);
             setTransactions(txRes.data);
+            setLimits(limitsRes.data[0]);
             loadedOnce.current = true;
             setStatus("ready");
         } catch (error) {
@@ -119,14 +123,20 @@ export default function WalletPage() {
     function validateSend({ wallet: to, amount }) {
         const address = to.trim().toLowerCase();
         const value = Number(amount);
+        const fee = limits ? Math.ceil((value * limits.fee_bps) / 10000) : 0;
 
         if (!address) return "Enter the recipient's wallet address.";
         if (!ADDRESS_PATTERN.test(address)) return "Enter a valid wallet address (tp_ followed by 20 characters).";
         if (address === wallet?.address) return "You can't send TestCoin to your own wallet.";
-        if (!amount) return "Enter an amount to send.";
+        if (limits && value > limits.max_transaction) {
+            return `The most you can send at once is ${Number(limits.max_transaction).toLocaleString()} TC.`;
+        }
+        if (limits && limits.used_24h + value > limits.daily_limit) {
+            return `This would pass your daily limit. You can still send ${Math.max(limits.daily_limit - limits.used_24h, 0).toLocaleString()} TC today.`;
+        }
         if (!Number.isInteger(value) || value < 1) return "Amount must be a whole number of at least 1.";
-        if (wallet && value > wallet.balance) {
-            return `Insufficient balance. You have ${wallet.balance.toLocaleString()} TC.`;
+        if (wallet && value + fee > wallet.balance) {
+            return `Insufficient balance. You have ${wallet.balance.toLocaleString()} TC and this costs ${(value + fee).toLocaleString()} TC${fee ? " including the fee" : ""}.`;
         }
         return null;
     }
@@ -252,6 +262,17 @@ export default function WalletPage() {
                         onChange={handleSendChange}
                         className="font-mono"
                     />
+
+                    {limits && (
+                        <p className="text-xs text-muted-foreground">
+                            Max {Number(limits.max_transaction).toLocaleString()} TC per send · today{" "}
+                            {Number(limits.used_24h).toLocaleString()} / {Number(limits.daily_limit).toLocaleString()} TC
+                            {limits.fee_bps > 0 && ` · fee ${(limits.fee_bps / 100).toFixed(2)}%`}
+                            {limits.fee_bps > 0 && Number(sendForm.amount) > 0 &&
+                                ` (${Math.ceil((Number(sendForm.amount) * limits.fee_bps) / 10000)} TC on this send)`}
+                        </p>
+                    )}
+
                     <Field
                         label="Note"
                         id="memo"

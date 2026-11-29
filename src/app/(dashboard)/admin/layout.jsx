@@ -1,15 +1,20 @@
 import { redirect } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
-import { isAdmin } from "@/lib/auth";
+import { AdminRoleProvider } from "@/components/AdminRoleContext";
+import { getAdminRole } from "@/lib/auth";
 
 export default async function AdminLayout({ children }) {
-    if (!(await isAdmin())) {
+    const role = await getAdminRole();
+    if (!role) {
         redirect("/wallet");
     }
+
     return (
-        <>
-            <AdminNav />
-            {children}
-        </>
+        <AdminRoleProvider role={role}>
+            <div className="flex flex-col lg:flex-row">
+                <AdminNav />
+                <div className="min-w-0 flex-1">{children}</div>
+            </div>
+        </AdminRoleProvider>
     );
 }

@@ -1,29 +1,38 @@
 "use client";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
-import { shortId } from "@/lib/format";
-import ReceiptButton from "@/components/ReceiptButton";
 import ErrorState from "@/components/ErrorState";
 import { PageLoader } from "@/components/Spinner";
-import { friendlyError } from "@/lib/error";
+import ReceiptButton from "@/components/ReceiptButton";
 import ReportButton from "@/components/ReportButton";
+import { createClient } from "@/lib/supabase/client";
+import { friendlyError } from "@/lib/error";
+import { shortId } from "@/lib/format";
+import { triggerWebhooks } from "@/lib/webhooks/trigger";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MESSAGES = {
-    loading: "Loading payment...",
     missing: "This payment link doesn't exist.",
     error: "Couldn't load this payment. Please refresh the page.",
 };
 
-// new: colors per status (canceled = red)
 const TONES = {
     pending: { card: "border-primary/30 shadow-glow", amount: "text-primary", status: "text-muted-foreground" },
     paid: { card: "border-primary/30 shadow-glow", amount: "text-primary", status: "text-primary" },
     canceled: { card: "border-destructive/50", amount: "text-destructive", status: "text-destructive" },
+    expired: { card: "border-amber-500/40", amount: "text-amber-500", status: "text-amber-500" },
+    refunded: { card: "border-sky-500/40", amount: "text-sky-400", status: "text-sky-400" },
+};
+
+const STATUS_MESSAGES = {
+    paid: "This payment has been paid.",
+    canceled: "This payment was canceled and can no longer be paid.",
+    expired: "This payment link has expired. Ask the seller for a new one.",
+    refunded: "This payment was refunded.",
 };
 
 const blockButton =
@@ -32,9 +41,7 @@ const blockButton =
 function Shell({ children, cardClass = TONES.pending.card }) {
     return (
         <main className="bg-grid flex min-h-[calc(100dvh-4rem)] items-start justify-center px-4 py-16">
-            <div className={`w-full max-w-md rounded-xl border bg-card p-6 sm:p-8 ${cardClass}`}>
-                {children}
-            </div>
+            <div className={`w-full max-w-md rounded-xl border bg-card p-6 sm:p-8 ${cardClass}`}>{children}</div>
         </main>
     );
 }
@@ -57,20 +64,19 @@ export default function PayPage() {
     const [view, setView] = useState("loading"); // loading | ready | missing | error
     const [paying, setPaying] = useState(false);
 
-    try {
-        const load = useCallback(async () => {
-            if (!UUID.test(id)) {
-                setView("missing");
-                return;
-            }
+    const load = useCallback(async () => {
+        if (!UUID.test(id)) {
+            setView("missing");
+            return;
+        }
+        try {
             const [payRes, walletRes] = await Promise.all([
                 supabase.rpc("get_payment", { p_id: id }),
                 supabase.from("wallets").select("balance").single(),
             ]);
-            if (payRes.error || walletRes.error) {
-                setView("error");
-                return;
-            }
+            if (payRes.error) throw payRes.error;
+            if (walletRes.error) throw walletRes.error;
+
             const found = payRes.data?.[0];
             if (!found) {
                 setView("missing");
@@ -79,10 +85,10 @@ export default function PayPage() {
             setPayment(found);
             setBalance(walletRes.data.balance);
             setView("ready");
-        }, [supabase, id]);
-    } catch {
-        setView("error");
-    }
+        } catch {
+            setView("error");
+        }
+    }, [supabase, id]);
 
     useEffect(() => {
         load();
@@ -90,19 +96,21 @@ export default function PayPage() {
 
     async function handlePay() {
         setPaying(true);
+        const successUrl = payment.success_url;
         try {
             const { error } = await supabase.rpc("pay_payment", { p_id: id });
-            if (error) {
-                toast.error(error.message);
-                return;
-            }
+            if (error) throw error;
+
             toast.success(`Paid ${payment.amount.toLocaleString()} TC.`);
+            triggerWebhooks(id);
             await load();
-            if (payment.success_url) {
+            if (successUrl) {
                 setTimeout(() => {
-                    window.location.href = payment.success_url;
+                    window.location.href = successUrl;
                 }, 1500);
             }
+        } catch (error) {
+            toast.error(friendlyError(error));
         } finally {
             setPaying(false);
         }
@@ -131,14 +139,20 @@ export default function PayPage() {
                     className="py-6"
                     title={view === "missing" ? "Payment not found" : "Couldn't load this payment"}
                     message={MESSAGES[view]}
-                    onRetry={view === "error" ? () => { setView("loading"); load(); } : undefined}
+                    onRetry={
+                        view === "error"
+                            ? () => {
+                                  setView("loading");
+                                  load();
+                              }
+                            : undefined
+                    }
                 />
             </Shell>
         );
     }
 
     const pending = payment.status === "pending";
-    const canceled = payment.status === "canceled";
     const tone = TONES[payment.status] ?? TONES.pending;
     const insufficient = balance < payment.amount;
 
@@ -153,24 +167,24 @@ export default function PayPage() {
                 <span className="ml-2 text-lg text-muted-foreground">TC</span>
             </p>
 
-            {payment.description && (
-                <p className="mt-2 text-sm text-muted-foreground">{payment.description}</p>
-            )}
+            {payment.description && <p className="mt-2 text-sm text-muted-foreground">{payment.description}</p>}
 
             <dl className="mt-6 space-y-2 border-t border-border pt-6 font-mono text-sm">
                 <Row label="To" value={payment.seller_address} />
                 <Row label="Payment" value={shortId(payment.id)} />
                 <Row label="Status" value={payment.status} className={`capitalize ${tone.status}`} />
+                {payment.expires_at && (pending || payment.status === "expired") && (
+                    <Row label={pending ? "Expires" : "Expired"} value={new Date(payment.expires_at).toLocaleString()} />
+                )}
                 <Row label="Your balance" value={`${balance.toLocaleString()} TC`} />
             </dl>
 
             <div className="mt-6 space-y-3">
-                {/* Seller, still pending: can share the link */}
                 {pending && payment.is_owner && (
                     <>
                         <p className="text-sm text-muted-foreground">
-                            You created this request, so you can't pay it yourself. Share this link with
-                            someone using a different TestPay account.
+                            You created this request, so you can't pay it yourself. Share this link with someone
+                            using a different TestPay account.
                         </p>
                         <button type="button" onClick={handleCopyLink} className={blockButton}>
                             Copy payment link
@@ -178,7 +192,6 @@ export default function PayPage() {
                     </>
                 )}
 
-                {/* Anyone else, still pending: can pay */}
                 {pending && !payment.is_owner && (
                     <>
                         <button
@@ -195,49 +208,32 @@ export default function PayPage() {
                             </p>
                         )}
                         {payment.cancel_url && (
-                            <a
-                                href={payment.cancel_url}
-                                className="block text-center text-xs text-muted-foreground hover:text-foreground"
-                            >
+                            <a href={payment.cancel_url} className="block text-center text-xs text-muted-foreground hover:text-foreground">
                                 Cancel and go back
                             </a>
                         )}
                     </>
                 )}
 
-                {/* Paid or canceled: no copy link, no pay button */}
-                {/* Paid or canceled: show the result, then a way back */}
                 {!pending && (
                     <>
-                        <p
-                            role="status"
-                            className={`text-center text-sm ${canceled ? "text-destructive" : "text-primary"}`}
-                        >
-                            {canceled
-                                ? "This payment was canceled and can no longer be paid."
-                                : "This payment has been paid."}
+                        <p role="status" className={`text-center text-sm ${tone.status}`}>
+                            {STATUS_MESSAGES[payment.status]}
                         </p>
 
-                        {payment.status === "paid" && (
+                        {(payment.status === "paid" || payment.status === "refunded") && (
                             <ReceiptButton id={payment.id} label="Download receipt" className={blockButton} />
                         )}
-
                         {payment.status === "paid" && (
                             <div className="text-center">
                                 <ReportButton kind="payment" id={payment.id} />
                             </div>
                         )}
-                        <Link
-                            href={payment.is_owner ? "/payments" : "/wallet"}
-                            className={blockButton}
-                        >
+
+                        <Link href={payment.is_owner ? "/payments" : "/wallet"} className={blockButton}>
                             {payment.is_owner ? "← Back to payments" : "← Back to wallet"}
                         </Link>
                     </>
-                )}
-
-                {payment.status === "paid" && (
-                    <ReceiptButton id={payment.id} label="Download receipt" className={blockButton} />
                 )}
 
                 <p className="text-center text-xs text-muted-foreground">
