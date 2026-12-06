@@ -8,7 +8,7 @@ import Spinner from "@/components/Spinner";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/error";
 
-export default function ApiKeysPanel() {
+export default function ApiKeysPanel({ appId = null }) {
     const supabase = useMemo(() => createClient(), []);
     const [keys, setKeys] = useState(null); // null = loading
     const [failed, setFailed] = useState(false);
@@ -20,10 +20,12 @@ export default function ApiKeysPanel() {
 
     const load = useCallback(async () => {
         try {
-            const { data, error } = await supabase
+            let query = supabase
                 .from("api_keys")
                 .select("id, name, prefix, created_at, last_used_at, revoked_at")
                 .order("created_at", { ascending: false });
+            query = appId ? query.eq("app_id", appId) : query.is("app_id", null);
+            const { data, error } = await query;
             if (error) throw error;
             setKeys(data);
             setFailed(false);
@@ -31,7 +33,7 @@ export default function ApiKeysPanel() {
             setFailed(true);
             toast.error(friendlyError(error, "Couldn't load your API keys."));
         }
-    }, [supabase]);
+    }, [supabase, appId]);
 
     useEffect(() => {
         load();
@@ -45,7 +47,7 @@ export default function ApiKeysPanel() {
         }
         setCreating(true);
         try {
-            const { data, error } = await supabase.rpc("create_api_key", { p_name: name.trim() });
+            const { data, error } = await supabase.rpc("create_api_key", { p_name: name.trim(), p_app_id: appId });
             if (error) throw error;
             setNewKey(data[0].api_key);
             setName("");

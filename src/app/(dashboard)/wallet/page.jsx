@@ -16,7 +16,6 @@ import { PageLoader } from "@/components/Spinner";
 import { friendlyError } from "@/lib/error";
 
 const LEDGER_FILTERS = ["All", "Faucet", "Payment", "Transfer", "Refund", "Fee"];
-// const COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const ADDRESS_PATTERN = /^tp_[a-f0-9]{20}$/;
 const initialSend = { wallet: "", amount: "", memo: "" };
 
@@ -28,7 +27,6 @@ export default function WalletPage() {
     const [filter, setFilter] = useState("All");
     const [sendForm, setSendForm] = useState(initialSend);
     const [copied, setCopied] = useState(false);
-    // const [claiming, setClaiming] = useState(false);
     const [sending, setSending] = useState(false);
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("loading"); // loading | ready | error
@@ -67,10 +65,6 @@ export default function WalletPage() {
         load();
     }, [load]);
 
-    // const nextClaimAt = wallet?.last_claim_at
-    //     ? new Date(wallet.last_claim_at).getTime() + COOLDOWN_MS
-    //     : 0;
-    // const onCooldown = nextClaimAt > Date.now();
 
     const payments = transactions.filter((t) => t.type === "payment");
     const statCards = [
@@ -99,20 +93,6 @@ export default function WalletPage() {
         }
     }
 
-    // async function handleClaim() {
-    //     setClaiming(true);
-    //     try {
-    //         const { error } = await supabase.rpc("claim_faucet");
-    //         if (error) {
-    //             toast.error(error.message);
-    //             return;
-    //         }
-    //         toast.success("1,000 TC added to your wallet.");
-    //         await load();
-    //     } finally {
-    //         setClaiming(false);
-    //     }
-    // }
 
     function handleSendChange(event) {
         const { name, value } = event.target;
@@ -158,13 +138,13 @@ export default function WalletPage() {
                 amount,
                 memo: sendForm.memo.trim() || null,
             });
-            if (error) {
-                toast.error(error.message);
-                return;
-            }
+            if (error) throw error;
+
             toast.success(`Sent ${amount.toLocaleString()} TC.`);
             setSendForm(initialSend);
             await load();
+        } catch (error) {
+            toast.error(friendlyError(error));
         } finally {
             setSending(false);
         }

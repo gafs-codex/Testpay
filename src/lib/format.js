@@ -35,3 +35,6 @@ export function timeAgo(value) {
     if (hours < 24) return `${hours}h ago`;
     return `${Math.floor(hours / 24)}d ago`;
 }
+
+export const appStatusClass = (status) =>
+    status === "active" ? "bg-primary/10 text-primary" : "bg-amber-500/10 text-amber-500";

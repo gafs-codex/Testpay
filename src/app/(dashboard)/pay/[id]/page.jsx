@@ -55,6 +55,17 @@ function Row({ label, value, className = "" }) {
     );
 }
 
+// Not proof of payment. The merchant must confirm via webhook or the API.
+function withPaymentId(url, id) {
+    try {
+        const next = new URL(url);
+        next.searchParams.set("testpay_payment", id);
+        return next.toString();
+    } catch {
+        return url;
+    }
+}
+
 export default function PayPage() {
     const { id } = useParams();
     const supabase = useMemo(() => createClient(), []);
@@ -106,7 +117,7 @@ export default function PayPage() {
             await load();
             if (successUrl) {
                 setTimeout(() => {
-                    window.location.href = successUrl;
+                    window.location.href = withPaymentId(successUrl, id);
                 }, 1500);
             }
         } catch (error) {
@@ -142,9 +153,9 @@ export default function PayPage() {
                     onRetry={
                         view === "error"
                             ? () => {
-                                  setView("loading");
-                                  load();
-                              }
+                                setView("loading");
+                                load();
+                            }
                             : undefined
                     }
                 />
@@ -159,8 +170,13 @@ export default function PayPage() {
     return (
         <Shell cardClass={tone.card}>
             <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-                Pay {payment.merchant_name}
+                Pay {payment.app_name ?? payment.merchant_name}
             </p>
+            {payment.app_site && (
+                <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                    {payment.app_site.replace("https://", "")}
+                </p>
+            )}
 
             <p className={`mt-3 font-mono text-6xl font-bold tabular-nums ${tone.amount}`}>
                 {payment.amount.toLocaleString()}
@@ -221,9 +237,16 @@ export default function PayPage() {
                             {STATUS_MESSAGES[payment.status]}
                         </p>
 
+                        {payment.status === "paid" && payment.success_url && !payment.is_owner && (
+                            <a href={withPaymentId(payment.success_url, payment.id)} className={blockButton}>
+                                Return to {payment.app_name ?? "the merchant"}
+                            </a>
+                        )}
+
                         {(payment.status === "paid" || payment.status === "refunded") && (
                             <ReceiptButton id={payment.id} label="Download receipt" className={blockButton} />
                         )}
+
                         {payment.status === "paid" && (
                             <div className="text-center">
                                 <ReportButton kind="payment" id={payment.id} />

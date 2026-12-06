@@ -1,20 +1,22 @@
 
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+// import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 // import Navbar from "@/components/Navbar";
 import { Toaster } from "sonner";
 
-const spaceGrotesk = Space_Grotesk({
+import localFont from "next/font/local";
+
+const spaceGrotesk = localFont({
+  src: "../../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2",
   variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "300 700",
   display: "swap",
 });
 
-const jetBrainsMono = JetBrains_Mono({
+const jetBrainsMono = localFont({
+  src: "../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
   variable: "--font-jetbrains-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: "100 800",
   display: "swap",
 });
 

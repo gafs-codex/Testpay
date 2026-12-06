@@ -18,7 +18,7 @@ export async function POST(request) {
         return apiError(400, "invalid_json", "Send a JSON body.");
     }
 
-    const { amount, description, success_url, cancel_url, webhook_url } = body ?? {};
+    const { amount, description, success_url, cancel_url, webhook_url, reference } = body ?? {};
     const expires = body?.expires_in_hours ?? 24;
 
     if (!Number.isInteger(amount) || amount < 1) {
@@ -30,7 +30,9 @@ export async function POST(request) {
     if (![description, success_url, cancel_url, webhook_url].every((v) => optionalString(v, 2000))) {
         return apiError(400, "invalid_field", "description and URLs must be strings.");
     }
-
+    if (reference !== undefined && reference !== null && (typeof reference !== "string" || reference.length > 100)) {
+        return apiError(400, "invalid_reference", "reference must be a string of up to 100 characters.");
+    }
     try {
         const { data, error } = await createAdminClient().rpc("api_create_payment", {
             p_key_hash: hashApiKey(key),
@@ -39,6 +41,7 @@ export async function POST(request) {
             p_success_url: success_url ?? null,
             p_cancel_url: cancel_url ?? null,
             p_webhook_url: webhook_url ?? null,
+            p_reference: reference ?? null,
             p_expires_in_hours: expires,
         });
         if (error) return fromDbError(error);
@@ -51,6 +54,7 @@ export async function POST(request) {
                 amount: payment.amount,
                 currency: "TC",
                 description: payment.description,
+                reference: payment.reference,
                 expires_at: payment.expires_at,
                 checkout_url: `${new URL(request.url).origin}/pay/${payment.id}`,
             },

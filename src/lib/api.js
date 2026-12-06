@@ -17,6 +17,7 @@ export const apiError = (status, code, message) =>
 export function fromDbError(error) {
     const message = String(error?.message ?? "");
     if (/invalid api key/i.test(message)) return apiError(401, "invalid_api_key", "The API key is missing, invalid or revoked.");
+    if (/is paused/i.test(message)) return apiError(403, "app_paused", "This app is paused in TestPay.");
     if (/suspended/i.test(message)) return apiError(403, "account_suspended", "This account is suspended.");
     if (/rate limit/i.test(message)) return apiError(429, "rate_limited", "Too many requests. Try again shortly.");
     if (message && message.length < 140 && !/violates|relation|permission|syntax|column/i.test(message)) {
