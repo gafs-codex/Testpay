@@ -10,7 +10,7 @@ import ErrorState from "@/components/ErrorState";
 import Field from "@/components/Field";
 import Spinner, { PageLoader } from "@/components/Spinner";
 import { createClient } from "@/lib/supabase/client";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError } from "@/lib/error";
 import { appStatusClass, effectiveStatus, shortId, statusClass } from "@/lib/format";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

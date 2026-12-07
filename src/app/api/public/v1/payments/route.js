@@ -60,7 +60,13 @@ export async function POST(request) {
             },
             { status: 201 }
         );
-    } catch {
-        return apiError(500, "server_error", "Something went wrong on our side.");
+    } catch (error) {
+        console.error("TestPay payment creation error:", error);
+
+        return apiError(
+            500,
+            "server_error",
+            "Something went wrong on our side."
+        );
     }
 }

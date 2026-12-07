@@ -8,7 +8,7 @@ import ErrorState from "@/components/ErrorState";
 import Field from "@/components/Field";
 import Spinner, { PageLoader } from "@/components/Spinner";
 import { createClient } from "@/lib/supabase/client";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError } from "@/lib/error";
 import { appStatusClass } from "@/lib/format";
 
 const initialForm = { app_name: "", site_url: "", webhook_url: "", allow_localhost: false };
@@ -91,7 +91,7 @@ export default function AppsPage() {
     }
 
     const fieldError = (name) =>
-        errors[name] && <p role="alert" className="text-xs text-destructive">{errors[name]}</p>;
+        errors[name] && <p role="alert" className="text-xs text-destructive mt-1.5">{errors[name]}</p>;
 
     return (
         <main className="mx-auto grid w-full max-w-[1440px] gap-6 px-6 py-10 lg:grid-cols-3 lg:px-8">
@@ -104,12 +104,12 @@ export default function AppsPage() {
                 </div>
 
                 <div>
-                    <Field label="App name" id="app_name" type="text" maxLength={60} placeholder="Meridian Stores"
+                    <Field label="App name" id="app_name" type="text" maxLength={60} placeholder="Input name of app"
                         value={form.app_name} onChange={handleChange} />
                     {fieldError("app_name")}
                 </div>
                 <div>
-                    <Field label="Site address" id="site_url" type="url" placeholder="https://meridianstores.vercel.app"
+                    <Field label="Site address" id="site_url" type="url" placeholder="Input site url"
                         value={form.site_url} onChange={handleChange} className="font-mono" />
                     {fieldError("site_url")}
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -118,7 +118,7 @@ export default function AppsPage() {
                 </div>
                 <div>
                     <Field label="Webhook URL (optional)" id="webhook_url" type="url"
-                        placeholder="https://meridianstores.vercel.app/api/testpay/webhook"
+                        placeholder="https://example_app.com/api/testpay/webhook"
                         value={form.webhook_url} onChange={handleChange} className="font-mono" />
                     {fieldError("webhook_url")}
                 </div>
