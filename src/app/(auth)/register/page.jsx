@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/error";
+
+function getNext() {
+    const next = new URLSearchParams(window.location.search).get("next");
+    return next && next.startsWith("/") && !next.startsWith("//") ? next : "/wallet";
+}
 
 export default function RegisterPage() {
     const router = useRouter();
@@ -18,6 +23,12 @@ export default function RegisterPage() {
     const [success, setSuccess] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+    const [nextQuery, setNextQuery] = useState("");
+
+    useEffect(() => {
+        const target = getNext();
+        setNextQuery(target === "/wallet" ? "" : `?next=${encodeURIComponent(target)}`);
+    }, []);
 
     async function handleGoogleSignUp() {
         setError("");
@@ -28,7 +39,7 @@ export default function RegisterPage() {
                 await supabase.auth.signInWithOAuth({
                     provider: "google",
                     options: {
-                        redirectTo: `${window.location.origin}/auth/callback?next=/wallet`,
+                        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(getNext())}`,
                     },
                 });
 
@@ -72,7 +83,7 @@ export default function RegisterPage() {
                     data: {
                         display_name: trimmedName,
                     },
-                    emailRedirectTo: `${window.location.origin}/auth/callback?next=/wallet`,
+                    emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(getNext())}`,
                 },
             });
 
@@ -83,7 +94,7 @@ export default function RegisterPage() {
 
             // If email confirmation is disabled, Supabase may create a session immediately.
             if (data.session) {
-                router.push("/wallet");
+                router.push(getNext());
                 router.refresh();
                 return;
             }
@@ -222,7 +233,7 @@ export default function RegisterPage() {
                 <div className="mt-6 flex flex-wrap gap-1 text-xs text-muted-foreground">
                     Have an account?
                     <Link
-                        href="/login"
+                        href={`/login${nextQuery}`}
                         // onClick={clearRegistrationForm}
                         className="hover:text-foreground hover:underline"
                     >

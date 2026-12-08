@@ -74,6 +74,16 @@ export default function PayPage() {
     const [balance, setBalance] = useState(null);
     const [view, setView] = useState("loading"); // loading | ready | missing | error
     const [paying, setPaying] = useState(false);
+    const [email, setEmail] = useState("");
+
+    useEffect(() => {
+        supabase.auth.getUser().then(({ data }) => setEmail(data?.user?.email ?? ""));
+    }, [supabase]);
+
+    async function switchAccount() {
+        await supabase.auth.signOut();
+        window.location.href = `/login?next=${encodeURIComponent(`/pay/${id}`)}`;
+    }
 
     const load = useCallback(async () => {
         if (!UUID.test(id)) {
@@ -184,6 +194,34 @@ export default function PayPage() {
             </p>
 
             {payment.description && <p className="mt-2 text-sm text-muted-foreground">{payment.description}</p>}
+
+            {Array.isArray(payment.items) && payment.items.length > 0 && (
+                <ul className="mt-5 divide-y divide-border rounded-lg border border-border">
+                    {payment.items.map((item, index) => (
+                        <li key={index} className="flex items-center gap-3 p-3">
+                            {item.image && (
+                                <img
+                                    src={item.image}
+                                    alt=""
+                                    referrerPolicy="no-referrer"
+                                    loading="lazy"
+                                    onError={(event) => {
+                                        event.currentTarget.style.display = "none";
+                                    }}
+                                    className="size-12 shrink-0 rounded-md object-cover"
+                                />
+                            )}
+                            <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium">{item.name}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {[item.variant, `Qty ${item.quantity}`].filter(Boolean).join(" · ")}
+                                </p>
+                            </div>
+                            <p className="font-mono text-sm tabular-nums">{Number(item.amount).toLocaleString()} TC</p>
+                        </li>
+                    ))}
+                </ul>
+            )}
 
             <dl className="mt-6 space-y-2 border-t border-border pt-6 font-mono text-sm">
                 <Row label="To" value={payment.seller_address} />

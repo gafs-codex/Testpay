@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
 import { createClient } from "@/lib/supabase/client";
@@ -22,6 +22,12 @@ export default function LoginPage() {
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+    const [nextQuery, setNextQuery] = useState("");
+
+    useEffect(() => {
+        const target = getNext();
+        setNextQuery(target === "/wallet" ? "" : `?next=${encodeURIComponent(target)}`);
+    }, []);
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -172,7 +178,7 @@ export default function LoginPage() {
 
                 <div className="mt-6 flex flex-wrap justify-between gap-3 text-xs text-muted-foreground">
                     <Link
-                        href="/register"
+                        href={`/register${nextQuery}`}
                         className="hover:text-foreground"
                     >
                         Create account
