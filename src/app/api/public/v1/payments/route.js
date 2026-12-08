@@ -49,6 +49,10 @@ export async function POST(request) {
             p_items: items ?? null,
         });
         if (error) return fromDbError(error);
+        if (error) {
+            console.error("Supabase RPC error:", error);
+            return fromDbError(error);
+        }
 
         const payment = data[0];
         return NextResponse.json(
@@ -65,7 +69,7 @@ export async function POST(request) {
             { status: 201 }
         );
     } catch (error) {
-        console.error("TestPay payment creation error:", error);
+        console.error("TestPay payment creation failed:", error);
 
         return apiError(
             500,
