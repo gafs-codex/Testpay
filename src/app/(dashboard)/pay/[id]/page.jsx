@@ -193,6 +193,15 @@ export default function PayPage() {
                 <span className="ml-2 text-lg text-muted-foreground">TC</span>
             </p>
 
+            {email && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                    Paying as {email} ·{" "}
+                    <button type="button" onClick={switchAccount} className="underline hover:text-foreground">
+                        Switch account
+                    </button>
+                </p>
+            )}
+
             {payment.description && <p className="mt-2 text-sm text-muted-foreground">{payment.description}</p>}
 
             {Array.isArray(payment.items) && payment.items.length > 0 && (
