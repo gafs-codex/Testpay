@@ -48,10 +48,13 @@ export async function POST(request) {
             p_expires_in_hours: expires,
             p_items: items ?? null,
         });
-        if (error) return fromDbError(error);
         if (error) {
-            console.error("Supabase RPC error:", error);
+            console.error("api_create_payment RPC error:", error);
             return fromDbError(error);
+        }
+        if (!data?.[0]) {
+            console.error("api_create_payment returned no rows:", data);
+            return apiError(500, "server_error", "Payment was not created.");
         }
 
         const payment = data[0];
