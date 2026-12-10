@@ -51,9 +51,11 @@ export default function NotificationBell() {
         };
         const onKey = (event) => event.key === "Escape" && setOpen(false);
         document.addEventListener("mousedown", onDown);
+        document.addEventListener("touchstart", onDown);
         document.addEventListener("keydown", onKey);
         return () => {
             document.removeEventListener("mousedown", onDown);
+            document.removeEventListener("touchstart", onDown);
             document.removeEventListener("keydown", onKey);
         };
     }, [open]);
@@ -84,7 +86,12 @@ export default function NotificationBell() {
             </button>
 
             {open && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card shadow-xl">
+                /*
+                 * Phone: pinned to the screen with a small margin on both sides, so it can never
+                 * be cut off. The navbar is always at the top of the screen, so 4.25rem sits just
+                 * under it. From sm up: a normal 20rem dropdown under the bell.
+                 */
+                <div className="fixed inset-x-3 top-[4.25rem] z-50 rounded-xl border border-border bg-card shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
                     <div className="flex items-center justify-between border-b border-border p-3">
                         <p className="text-sm font-semibold">Notifications</p>
                         {unread > 0 && (
@@ -98,7 +105,7 @@ export default function NotificationBell() {
                         )}
                     </div>
 
-                    <ul className="max-h-96 divide-y divide-border overflow-y-auto">
+                    <ul className="max-h-[min(24rem,70dvh)] divide-y divide-border overflow-y-auto">
                         {items.length === 0 ? (
                             <li className="p-6 text-center text-sm text-muted-foreground">Nothing yet.</li>
                         ) : (
@@ -106,10 +113,10 @@ export default function NotificationBell() {
                                 const content = (
                                     <>
                                         <div className="flex items-start justify-between gap-3">
-                                            <p className={`text-sm ${item.read_at ? "" : "font-semibold"}`}>{item.title}</p>
+                                            <p className={`min-w-0 break-words text-sm ${item.read_at ? "" : "font-semibold"}`}>{item.title}</p>
                                             {!item.read_at && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />}
                                         </div>
-                                        {item.body && <p className="mt-0.5 text-xs text-muted-foreground">{item.body}</p>}
+                                        {item.body && <p className="mt-0.5 break-words text-xs text-muted-foreground">{item.body}</p>}
                                         <p className="mt-1 font-mono text-[10px] text-muted-foreground">{timeAgo(item.created_at)}</p>
                                     </>
                                 );

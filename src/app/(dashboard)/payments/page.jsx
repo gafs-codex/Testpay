@@ -209,22 +209,23 @@ export default function Payments() {
             </form>
 
             <section className="rounded-xl border bg-card lg:col-span-2">
-                <div className="flex flex-wrap items-center gap-2 border-b p-4">
-                    <h2 className="mr-auto font-semibold">Recent payments</h2>
-                    {FILTERS.map((name) => (
-                        <button
-                            key={name}
-                            type="button"
-                            onClick={() => setFilter(name)}
-                            className={`inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-3 text-xs font-medium transition-colors ${
-                                filter === name
+                <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+                    <h2 className="font-semibold sm:mr-auto">Recent payments</h2>
+                    <div className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {FILTERS.map((name) => (
+                            <button
+                                key={name}
+                                type="button"
+                                onClick={() => setFilter(name)}
+                                className={`inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-md px-3 text-xs font-medium transition-colors ${filter === name
                                     ? "bg-secondary text-secondary-foreground"
                                     : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                            }`}
-                        >
-                            {name}
-                        </button>
-                    ))}
+                                    }`}
+                            >
+                                {name}
+                            </button>
+                        ))}
+                    </div>
                 </div>
 
                 <ul className="divide-y">
@@ -248,47 +249,52 @@ export default function Payments() {
                         visible.map((p) => {
                             const shown = effectiveStatus(p);
                             return (
-                                <li key={p.id} className="flex flex-wrap items-center gap-4 p-4">
-                                    <span className={`rounded px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${statusClass(shown)}`}>
-                                        {shown}
-                                    </span>
+                                <li key={p.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
+                                    <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                                        <span className={`mt-0.5 shrink-0 rounded px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider sm:mt-0 ${statusClass(shown)}`}>
+                                            {shown}
+                                        </span>
 
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-medium">{p.description || "Untitled payment"}</p>
-                                        <p className="font-mono text-xs text-muted-foreground">
-                                            {shortId(p.id)} · {new Date(p.created_at).toLocaleString()}
-                                            {shown === "pending" && p.expires_at
-                                                ? ` · expires ${new Date(p.expires_at).toLocaleString()}`
-                                                : ""}
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-sm font-medium">{p.description || "Untitled payment"}</p>
+                                            <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                                                <span>{shortId(p.id)}</span>
+                                                <span className="block sm:inline">
+                                                    <span className="hidden sm:inline"> · </span>
+                                                    {new Date(p.created_at).toLocaleString()}
+                                                </span>
+                                                {shown === "pending" && p.expires_at && (
+                                                    <span className="block sm:inline">
+                                                        <span className="hidden sm:inline"> · </span>
+                                                        expires {new Date(p.expires_at).toLocaleString()}
+                                                    </span>
+                                                )}
+                                            </p>
+                                        </div>
+
+                                        <p className="shrink-0 whitespace-nowrap font-mono text-sm font-semibold tabular-nums">
+                                            {p.amount.toLocaleString()} <span className="text-xs text-muted-foreground">TC</span>
                                         </p>
                                     </div>
 
-                                    <p className="font-mono text-sm font-semibold tabular-nums">
-                                        {p.amount.toLocaleString()} <span className="text-xs text-muted-foreground">TC</span>
-                                    </p>
-
-                                    {shown === "pending" && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setToCancel(p)}
-                                            className="cursor-pointer text-xs text-muted-foreground transition-colors hover:text-destructive"
-                                        >
-                                            Cancel
-                                        </button>
-                                    )}
-                                    {(shown === "paid" || shown === "refunded") && <ViewButton id={p.id} />}
-                                    {shown === "paid" && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setToRefund(p)}
-                                            className="cursor-pointer text-xs text-muted-foreground transition-colors hover:text-destructive"
-                                        >
-                                            Refund
-                                        </button>
-                                    )}
-                                    <Link href={`/pay/${p.id}`} className="text-xs font-medium text-primary hover:underline">
-                                        Open
-                                    </Link>
+                                    <div className="flex flex-wrap items-center gap-4 sm:justify-end">
+                                        {shown === "pending" && (
+                                            <button type="button" onClick={() => setToCancel(p)}
+                                                className="cursor-pointer py-1 text-xs text-muted-foreground transition-colors hover:text-destructive">
+                                                Cancel
+                                            </button>
+                                        )}
+                                        {(shown === "paid" || shown === "refunded") && <ViewButton id={p.id} />}
+                                        {shown === "paid" && (
+                                            <button type="button" onClick={() => setToRefund(p)}
+                                                className="cursor-pointer py-1 text-xs text-muted-foreground transition-colors hover:text-destructive">
+                                                Refund
+                                            </button>
+                                        )}
+                                        <Link href={`/pay/${p.id}`} className="py-1 text-xs font-medium text-primary hover:underline">
+                                            Open
+                                        </Link>
+                                    </div>
                                 </li>
                             );
                         })

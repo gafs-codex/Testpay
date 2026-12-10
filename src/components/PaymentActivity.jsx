@@ -20,6 +20,8 @@ const axisStyle = {
     fontFamily: "JetBrains Mono, monospace",
 };
 
+const mobileAxisStyle = { ...axisStyle, fontSize: 10 };
+
 const filters = [
     { label: "7 days", days: 7 },
     { label: "14 days", days: 14 },
@@ -27,6 +29,10 @@ const filters = [
 ];
 
 const MAX_DAYS = 30;
+
+// Interval = how many labels to skip. 1 shows every 2nd label, 2 every 3rd, and so on.
+const DESKTOP_INTERVAL = { 7: 0, 14: 0, 30: 3 };
+const MOBILE_INTERVAL = { 7: 1, 14: 2, 30: 6 };
 
 // Convert a date to YYYY-MM-DD using local time.
 function getDateKey(date) {
@@ -93,6 +99,16 @@ export default function PaymentActivity() {
     const [selectedDays, setSelectedDays] = useState(14);
     const [events, setEvents] = useState(null); // null = loading
     const [failed, setFailed] = useState(false);
+    const [isMobile, setIsMobile] = useState(false);
+
+    // Phones get fewer, smaller axis labels so the dates don't pile on top of each other
+    useEffect(() => {
+        const query = window.matchMedia("(max-width: 639px)");
+        const update = () => setIsMobile(query.matches);
+        update();
+        query.addEventListener("change", update);
+        return () => query.removeEventListener("change", update);
+    }, []);
 
     // Load the last 30 days once; the 7/14/30 filter just slices this.
     useEffect(() => {
@@ -166,8 +182,10 @@ export default function PaymentActivity() {
         return dates;
     }, [events, selectedDays]);
 
+    const tickInterval = (isMobile ? MOBILE_INTERVAL : DESKTOP_INTERVAL)[selectedDays] ?? 0;
+
     return (
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="font-semibold text-foreground">
                     Payment activity
@@ -190,29 +208,30 @@ export default function PaymentActivity() {
                 </div>
             </div>
 
-            <div className="mt-5 h-[320px] w-full">
+            <div className="mt-5 h-[300px] w-full sm:h-[320px]">
                 {failed ? (
                     <p className="grid h-full place-items-center text-sm text-muted-foreground">
                         Couldn't load payment activity.
                     </p>
                 ) : !events ? (
-                    <p className="grid h-full place-items-center text-sm text-muted-foreground">
-                        <div className="grid h-full place-items-center"><Spinner /></div>
-                    </p>
+                    <div className="grid h-full place-items-center">
+                        <Spinner />
+                    </div>
                 ) : (
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart
                             data={paymentActivity}
-                            margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
+                            margin={{ top: 12, right: isMobile ? 4 : 12, left: 0, bottom: 0 }}
                             barGap={2}
                         >
                             <XAxis
                                 dataKey="date"
                                 axisLine={false}
                                 tickLine={false}
-                                tick={axisStyle}
+                                tick={isMobile ? mobileAxisStyle : axisStyle}
                                 dy={8}
-                                interval={selectedDays === 30 ? 3 : 0}
+                                interval={tickInterval}
+                                minTickGap={isMobile ? 12 : 4}
                             />
 
                             <YAxis
@@ -220,8 +239,8 @@ export default function PaymentActivity() {
                                 allowDecimals={false}
                                 axisLine={false}
                                 tickLine={false}
-                                tick={axisStyle}
-                                width={28}
+                                tick={isMobile ? mobileAxisStyle : axisStyle}
+                                width={isMobile ? 22 : 28}
                             />
 
                             <Tooltip
@@ -235,7 +254,7 @@ export default function PaymentActivity() {
                                 iconType="square"
                                 iconSize={10}
                                 wrapperStyle={{
-                                    fontSize: "12px",
+                                    fontSize: isMobile ? "11px" : "12px",
                                     fontFamily: "JetBrains Mono, monospace",
                                     paddingTop: "18px",
                                 }}

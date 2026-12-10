@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Menu, X } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import NotificationBell from "./NotificationBell";
@@ -24,10 +25,34 @@ export default function DashboardNavbar({ email, isAdmin = false }) {
     const pathname = usePathname();
     const router = useRouter();
     const supabase = useMemo(() => createClient(), []);
+    const headerRef = useRef(null);
 
     const [showLogoutDialog, setShowLogoutDialog] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [isSigningOut, setIsSigningOut] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
+
+    // Close the mobile menu whenever the page changes
+    useEffect(() => {
+        setMenuOpen(false);
+    }, [pathname]);
+
+    // Close the mobile menu with Esc or a tap outside of it
+    useEffect(() => {
+        if (!menuOpen) return;
+        const onKey = (event) => event.key === "Escape" && setMenuOpen(false);
+        const onDown = (event) => {
+            if (headerRef.current && !headerRef.current.contains(event.target)) setMenuOpen(false);
+        };
+        document.addEventListener("keydown", onKey);
+        document.addEventListener("mousedown", onDown);
+        document.addEventListener("touchstart", onDown);
+        return () => {
+            document.removeEventListener("keydown", onKey);
+            document.removeEventListener("mousedown", onDown);
+            document.removeEventListener("touchstart", onDown);
+        };
+    }, [menuOpen]);
 
     // Close the dialog with Esc
     useEffect(() => {
@@ -67,10 +92,21 @@ export default function DashboardNavbar({ email, isAdmin = false }) {
         }
     }
 
+    const signOutButton = (extraClass = "") => (
+        <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={isSigningOut}
+            className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 ${extraClass}`}
+        >
+            {isSigningOut ? "Signing out..." : "Sign out"}
+        </button>
+    );
+
     return (
         <>
-            <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur">
-                <nav className="mx-auto flex h-16 max-w-[1440px] items-center gap-6 px-6 lg:px-8">
+            <header ref={headerRef} className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur">
+                <nav className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 sm:px-6 xl:gap-6 xl:px-8">
                     <button
                         type="button"
                         onClick={() => setShowLogoutDialog(true)}
@@ -82,8 +118,8 @@ export default function DashboardNavbar({ email, isAdmin = false }) {
                         </span>
                     </button>
 
-                    {/* One line. Scrolls sideways if it ever runs out of room */}
-                    <div className="flex min-w-0 flex-1 items-center gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {/* Desktop links (xl and up). Smaller screens use the dropdown menu */}
+                    <div className="hidden min-w-0 flex-1 items-center gap-5 overflow-x-auto [scrollbar-width:none] xl:flex [&::-webkit-scrollbar]:hidden">
                         {items.map((link) => {
                             const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
                             return (
@@ -100,25 +136,66 @@ export default function DashboardNavbar({ email, isAdmin = false }) {
                         })}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="ml-auto flex shrink-0 items-center gap-3">
                         <NotificationBell />
+
                         <span
-                            className="hidden max-w-[11rem] truncate text-sm text-muted-foreground lg:block 2xl:max-w-[18rem]"
+                            className="hidden max-w-[11rem] truncate text-sm text-muted-foreground xl:block 2xl:max-w-[18rem]"
                             title={email}
                         >
                             {email}
                         </span>
 
+                        {signOutButton("hidden xl:block")}
+
                         <button
                             type="button"
-                            onClick={handleSignOut}
-                            disabled={isSigningOut}
-                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-md border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                            onClick={() => setMenuOpen((value) => !value)}
+                            aria-label={menuOpen ? "Close menu" : "Open menu"}
+                            aria-expanded={menuOpen}
+                            aria-controls="mobile-menu"
+                            className="grid size-9 cursor-pointer place-items-center rounded-md border border-border transition-colors hover:bg-accent xl:hidden"
                         >
-                            {isSigningOut ? "Signing out..." : "Sign out"}
+                            {menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
                         </button>
                     </div>
                 </nav>
+
+                {/* Mobile dropdown */}
+                {menuOpen && (
+                    <div
+                        id="mobile-menu"
+                        className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-border bg-background shadow-xl xl:hidden"
+                    >
+                        <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6">
+                            <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                                {items.map((link) => {
+                                    const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
+                                    return (
+                                        <Link
+                                            key={link.href}
+                                            href={link.href}
+                                            aria-current={isActive ? "page" : undefined}
+                                            className={`rounded-md px-3 py-3 text-sm transition-colors ${isActive
+                                                ? "bg-secondary font-medium text-foreground"
+                                                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                                                }`}
+                                        >
+                                            {link.label}
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+                                <span className="min-w-0 truncate text-sm text-muted-foreground" title={email}>
+                                    {email}
+                                </span>
+                                {signOutButton()}
+                            </div>
+                        </div>
+                    </div>
+                )}
             </header>
 
             {showLogoutDialog && (

@@ -96,7 +96,7 @@ export default function Card() {
         );
     }
     return (
-        <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:py-10">
+        <main className="mx-auto w-full max-w-5xl space-y-8 px-5 py-8 sm:px-6 sm:py-10">
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <p className="font-mono text-xs uppercase tracking-widest text-primary">$ testpay cards</p>
@@ -114,12 +114,11 @@ export default function Card() {
 
             <section
                 aria-label="TestPay demo virtual card"
-                className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(16rem,0.7fr)]"
+                className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(16rem,0.7fr)]"
             >
                 {/* Card face */}
                 <div
-                    className={`bg-grid relative isolate flex aspect-[1.68/1] min-h-56 flex-col justify-between overflow-hidden rounded-xl border border-primary/30 bg-card p-5 shadow-glow transition sm:p-8 ${frozen ? "opacity-60 grayscale" : ""
-                        }`}
+                    className={`bg-grid relative isolate flex aspect-[1.6/1] min-h-52 w-full min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-primary/30 bg-card p-5 shadow-glow transition sm:p-8 ${frozen ? "opacity-60 grayscale" : ""}`}
                 >
                     <div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border border-primary/20 bg-primary/5" />
                     <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full border border-primary/15" />
@@ -141,7 +140,7 @@ export default function Card() {
                     </div>
 
                     <div className="relative space-y-3">
-                        <p className="font-mono text-lg tracking-wider text-foreground sm:text-2xl">
+                        <p className="font-mono text-base tracking-wide text-foreground sm:text-2xl sm:tracking-wider">
                             {displayNumber}
                         </p>
 
